@@ -35,6 +35,12 @@ import {
   SUMMARY_PATH,
 } from './folder-route.ts';
 import { registerRoute } from './http.ts';
+import {
+  admitCrossSiteNavigation,
+  allowCrossSiteNavigation,
+  type NavigationConfig,
+  type NavigationContext,
+} from './navigation.ts';
 import { startPurge } from './purge.ts';
 import { registerSaveRoute } from './save-route.ts';
 import { sweepUploadParts } from './sweep.ts';
@@ -49,10 +55,13 @@ export const inject = [
   'sandboxPolicy',
   'workspaceChanges',
   'sessions',
+  // For the `webserver/request` waterfall (src/navigation.ts), which dsh
+  // dispatches on its WebServer instance.
+  'webServer',
 ];
 
 /** Host half of the plugin: the cordis context the routes consume. */
-export interface PluginContext {
+export interface PluginContext extends NavigationContext {
   connection: ConnectionService;
   fs: DownloadFs & SaveFs;
   sessionQuery: SessionQueryService;
@@ -76,8 +85,20 @@ export interface PluginContext {
  * delete (to a trash, with restore) for files and folders. The Client half
  * (src/client.ts) swaps the "Show file location" buttons for download
  * buttons, adds the Files tree's menu entries and the sidebar editor.
+ * With `allowCrossSiteNavigation` it also admits the page navigations dsh's
+ * source check refuses for a container deployment (src/navigation.ts).
  */
-export function apply(ctx: PluginContext): void {
+export function apply(ctx: PluginContext, config?: NavigationConfig): void {
+  if (allowCrossSiteNavigation(config)) {
+    // Announced on every start: this widens who may reach the Host, so it
+    // should be visible in the container's log, not only in its files.
+    ctx.effect(() => {
+      // dsh 0.2.3 does not carry a plugin's own logger to the container's
+      // stdout, and an operator looks there for this.
+      console.warn('[dsh-always-on] admitting cross-site page navigations');
+      return admitCrossSiteNavigation(ctx);
+    }, 'always-on: cross-site navigations');
+  }
   ctx.effect(() => registerDownloadRoute(ctx), 'always-on: /api/download.file');
   ctx.effect(() => registerSaveRoute(ctx), 'always-on: /api/save.file');
   // The purge (src/purge.ts) learns each trash a delete uses; it lives as

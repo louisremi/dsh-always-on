@@ -88,6 +88,34 @@ The file opens in its own editor tab:
 - Text files up to 1 MiB. Binary files and invalid UTF-8 are refused, not corrupted.
 - Saving follows the session's sandbox mode: it fails in read-only mode and outside the workspace in workspace-write mode, exactly like the agent's own file tools.
 
+## Configuration
+
+One optional setting, `allowCrossSiteNavigation`, off by default.
+
+**Entering a container Harness from another site.** DSH refuses, with a bare `403 forbidden`, any request the browser marks `Sec-Fetch-Site: cross-site`, before any route runs. That is right for this plugin's `/api/` calls, which come from the Harness's own page. It is wrong for the **page itself**, when the address you use is not the site you came from:
+
+- the Android home-screen app re-navigates when you launch it, and the page it was left on was your sign-in site;
+- you enter through a link on another site you already trust, for instance your identity provider's own dashboard;
+- the sign-in round trip ends on a different site's address. Under Tailscale that is the normal case: `.ts.net` is on the [public suffix list](https://publicsuffix.org/), so `app.<tailnet>.ts.net` and `auth.<tailnet>.ts.net` are different sites to the browser, inside one tailnet or not.
+
+The symptom is a page saying nothing but `forbidden` — on `/`, or on the sign-in callback — while the same address typed into the browser's address bar works.
+
+Turn it on in a cordis patch:
+
+```yaml
+- id: dsh-always-on
+  config:
+    allowCrossSiteNavigation: true
+```
+
+or, on a deployment you only configure with environment variables:
+
+```
+DSH_ALLOW_CROSS_SITE_NAVIGATION=1
+```
+
+Restart the Harness. Its log says `[dsh-always-on] admitting cross-site page navigations` at every start while the setting is on. A cross-site page load is still just a page load: it sees nothing it could not see before, and every `/api/` call it makes keeps its usual checks. See [Security](#security).
+
 ## How it works
 
 The plugin adds authenticated routes to the Harness:
@@ -126,7 +154,8 @@ To keep the package small (~116 kB), Monaco is **not bundled**. On the first Edi
 
 This plugin lets anyone who can use your Harness download and change files through the browser. It is built not to give them anything they could not already do there.
 
-- **Authenticated routes only.** Every route lives under `/api/` on the Harness's own connection layer (`ctx.connection.fetch`). Requests without a valid session cookie are rejected (401) before the plugin sees them, and only the Harness owner reaches the routes. Requests from foreign hosts or other sites are rejected too: cross-site `Sec-Fetch-Site` or a foreign `Origin` gets a 403. Nothing is served from a plain, unauthenticated web route.
+- **Authenticated routes only.** Every route lives under `/api/` on the Harness's own connection layer (`ctx.connection.fetch`). Requests without a valid session cookie are rejected (401) before the plugin sees them, and only the Harness owner reaches the routes. Requests from foreign hosts or other sites are rejected too: cross-site `Sec-Fetch-Site` or a foreign `Origin` gets a 403 (see [`allowCrossSiteNavigation`](#configuration) for the one case you may turn that off). Nothing is served from a plain, unauthenticated web route.
+- **`allowCrossSiteNavigation` gives up one signal, for page loads only.** With it on, a top-level `GET`/`HEAD` navigation (`Sec-Fetch-Mode: navigate`) that the browser marks `cross-site` is admitted, because that is what a home-screen app launch, a link from another site you trust, or the return from a sign-in site looks like. Nothing else changes: a cross-site form post, a `fetch` (`Sec-Fetch-Mode: cors`), an embedded frame and every unsafe method keep the 403, the `Origin` check stays, and a request still needs a valid session cookie to do anything. What you lose is the refusal of a link forged on another site. That can only navigate you; a route that changes state on a `GET` would become reachable that way, and every route this plugin adds changes state on `POST` only.
 - **Writes follow the session's sandbox mode.** Saves go through the Harness filesystem layer with the sandbox policy of the session the file belongs to, and the plugin checks that policy itself first, so it also holds on a filesystem backend that does not enforce it. In `read-only` mode nothing is written. In `workspace-write` mode the target must be inside the session's writable roots (its workspace, any extra writable directories, the temp areas). Only `danger-full-access` allows writes anywhere, exactly as for the agent's own file tools. The plugin never widens a session's mode. For a session that is not running, it uses that session's saved workspace and the deployment's default mode.
 - **Creating, renaming and deleting are fenced by the plugin itself.** Before New file, New folder, Upload files, Rename/move or Delete touches anything, the plugin checks the canonical path (symlinks resolved) against the session's policy, and a path it may not touch is refused whether or not it exists. Because a folder could be swapped for a symlink right after that check, new folders, renamed files and uploaded files are checked again where they landed and undone if they ended up outside, and a file is re-identified just before it is deleted. An upload is streamed to a hidden temporary file first, so nothing gets the final name before that check; its 2 GiB limit is the plugin's own, since the Harness's request-body limit does not apply to streaming routes. This holds even on a Harness filesystem backend that does not enforce the policy. In `workspace-write` mode the check is stricter than for the agent: only the workspace and its extra writable directories count, never temp areas, and the workspace root itself can't be renamed or deleted, nor can a folder that holds the workspace or one of its extra writable directories (in every mode). These actions never replace an existing entry, and a rename is all or nothing: if it fails, the entry keeps its old name and no new folders are left behind. Rename and Delete act only on regular files and real folders: symlinks are refused rather than followed. A delete is a move into the trash inside the same root, so it stays within what the session may write, and the trash itself can't be deleted through the plugin. A restore is checked against the session's sandbox mode again, and refused if its old name is taken. The trash is purged without following symlinks or crossing into a mounted filesystem, and a mounted volume's trash is one of the plugin's own too.
 - **An upload names its target in the URL.** Its streaming route reads `sessionId`, `directory` and `name` as query parameters, since a raw file body cannot carry a JSON envelope with it; they show up in the Harness's request logs like any other URL, never the file's bytes. They are checked like the same fields in a JSON body, and the request still has to pass the session cookie and the fence.
@@ -142,6 +171,7 @@ Found a security problem? Please [open an issue](https://github.com/louisremi/ds
 ## Limitations
 
 - Needs DSH ≥ `0.2.2-rc.1` for Rename, Delete and Download as .zip (they live in its context menu); tested with `0.2.2-rc.2`. It depends on the stock `sidebar-right`, `deliverables`, `sidebar-documentpreview` and `context-menu` plugins' slot names and public API, and on the `session-controller` and `open-in-app` row ids it patches.
+- `allowCrossSiteNavigation` means anything only on DSH ≥ 0.2.3, where that cross-site refusal exists; it registers a `webserver/request` listener and changes nothing else.
 - Not meant for a Harness running on your own desktop: it switches native opening off for the whole profile.
 - The stock client still asks for the removed `open-in-app` app list on page load, so the browser console shows one harmless 404.
 - Renaming, deleting and restoring **folders** need GNU coreutils `mv` ≥ 9.0 on the Harness host (as in the Docker images). Elsewhere (Alpine/BusyBox, macOS, Windows) they are refused with a message; files still work. See [#24](https://github.com/louisremi/dsh-always-on/issues/24).
