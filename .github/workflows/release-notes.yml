@@ -33,4 +33,12 @@ jobs:
             echo "Release already has a description; leaving it as is."
             exit 0
           fi
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --generate-notes
+          # `gh release edit` has no --generate-notes flag, so generate the
+          # notes with the API first and write them onto the release.
+          body="$(gh api --method POST "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
+            -f tag_name="$TAG" --jq .body)"
+          if [ -z "$body" ]; then
+            echo "GitHub returned no release notes for $TAG" >&2
+            exit 1
+          fi
+          printf '%s\n' "$body" | gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file -
