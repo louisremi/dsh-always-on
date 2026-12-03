@@ -123,7 +123,7 @@ const ctx={effect:(f)=>f(),locale:{register:()=>()=>{},bind:()=>t},
  uiWorkspace:{openSession:(id)=>{window.__sessionsOpened.push(id);window.__mounted=id;},openWorkspace:async(id,before)=>{window.__workspacesOpened.push(id);window.__mounted='fresh';before('fresh');}},
  inject:(deps,cb)=>{if(params.get('menus')!=='none')cb(ctx);}};
 const exp=window.__mod.factory((s)=>{if(s==='react')return window.React;if(s==='@deepseek-ai/dsh-client-ui-primitives'){if(params.get('prim')==='none'||!window.__ft)throw new Error('missing');return window.__ft;}throw new Error(s)});
-exp.apply(ctx);
+exp.apply(ctx,{cdn:{get:()=>params.get('cdn')!=='0'}});
 const reg=(name,key,id)=>window.__regs.find(([o])=>o.name===name&&(key===undefined||o.key===key)&&(id===undefined||o.id===id))[1];
 const h=React.createElement;
 // The stock menu, reduced to what a plugin sees: resolve a target, run an action by id.
@@ -1297,6 +1297,31 @@ await check(
       { timeout: 8000 },
     );
     assert.equal(readFileSync(f, 'utf8'), 'a\r\nb\r\nc\r\n');
+  },
+);
+
+await check(
+  'cdn: false → plain textarea straight away, no request to the CDN, still edits and saves',
+  async (page) => {
+    const f = join(dir, 'nocdn.txt');
+    writeFileSync(f, 'one\n');
+    const cdnRequests: string[] = [];
+    page.on('request', (request: any) => {
+      if (request.url().startsWith('https://cdn.jsdelivr.net/')) cdnRequests.push(request.url());
+    });
+    await open(page, f, '&cdn=0');
+    await page.waitForSelector('textarea.dlf-ed-text', { timeout: 8000 });
+    assert.equal(await page.$('iframe.dlf-ed-frame'), null, 'no Monaco iframe');
+    assert.match(await page.textContent('.dlf-ed-note'), /editor\.plainNoCdn/);
+    await page.fill('textarea.dlf-ed-text', 'one\ntwo\n');
+    await page.press('textarea.dlf-ed-text', 'Control+s');
+    await page.waitForFunction(
+      () => /editor\.saved/.test(document.querySelector('.dlf-ed-status')?.textContent ?? ''),
+      null,
+      { timeout: 8000 },
+    );
+    assert.equal(readFileSync(f, 'utf8'), 'one\ntwo\n');
+    assert.deepEqual(cdnRequests, [], 'the CDN is never contacted');
   },
 );
 

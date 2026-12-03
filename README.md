@@ -21,20 +21,30 @@ Installing from a git URL builds the plugin on install (`prepare` runs `npm run 
 
 ## Configuration
 
-Nothing to configure for normal use. One environment variable, read when the Harness starts, lets a deployment that ships the plugin turn it off:
+Nothing to configure for normal use. Two environment variables, read when the Harness starts, let a deployment adapt it:
 
 - **`DSH_ALWAYS_ON`**: unset or `1` (the default) turns the plugin on; `0` turns it off. Other values count as on. Off, the plugin does not run and DSH behaves exactly as stock: its "Show in folder" and "Open in app" entries work again where the Host has a desktop (see **No desktop** in [How it works](#how-it-works)).
+- **`DSH_ALWAYS_ON_CDN`**: `0` makes **Edit** open files in the plain-text editor and never contact `cdn.jsdelivr.net`, for browsers that cannot or must not reach it (an air-gapped network, a strict egress policy). Unset or any other value keeps Monaco (see [The editor and the CDN](#the-editor-and-the-cdn)).
 
-Set it where the Harness process gets its environment, for example in a Docker Compose service:
+Set them where the Harness process gets its environment, for example in a Docker Compose service:
 
 ```yaml
 services:
   deepseek-harness:
     environment:
-      DSH_ALWAYS_ON: "0"
+      DSH_ALWAYS_ON: "1"
+      DSH_ALWAYS_ON_CDN: "0"
 ```
 
 A change takes effect at the next start of the Harness.
+
+`DSH_ALWAYS_ON_CDN` sets the plugin's `cdn` option, which a profile patch can also set directly (it then takes precedence over the variable):
+
+```yaml
+- id: dsh-always-on
+  config:
+    cdn: false
+```
 
 ## Usage
 
@@ -142,6 +152,7 @@ To keep the package small (~116 kB), Monaco is **not bundled**. On the first Edi
 - It runs in a **sandboxed iframe** (`sandbox="allow-scripts"`, no `allow-same-origin`) with a Content-Security-Policy that only permits the CDN. The CDN's code therefore cannot read the Harness page, your session cookie, local storage, or call the Harness API; it only exchanges messages with the editor wrapper.
 - The loader script is checked with Subresource Integrity (SRI). Files the loader then pulls in are not individually pinned by hash, which is why the isolation above matters.
 - **Your browser needs internet access to `cdn.jsdelivr.net`** (the Harness host does not). If it is unreachable or blocked, the editor falls back to a plain `<textarea>` with the same save, conflict and dirty-state behaviour, and says so.
+- **To never contact the CDN**, set `DSH_ALWAYS_ON_CDN=0` (see [Configuration](#configuration)): Edit then opens the plain `<textarea>` directly, without trying the CDN first.
 - jsDelivr sees your IP address and user agent when Monaco loads.
 
 ## Security

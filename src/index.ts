@@ -40,6 +40,9 @@ import { registerSaveRoute } from './save-route.ts';
 import { sweepUploadParts } from './sweep.ts';
 import { handleUpload, UPLOAD_FILE_PATH } from './upload-route.ts';
 
+/** The row config; its `cdn` field reaches the browser half (src/config.ts). */
+export { Config } from './config.ts';
+
 /** Services the routes need: auth fence, filesystem, session lookups. */
 export const inject = [
   'connection',
