@@ -10,6 +10,12 @@
     - id: dsh-always-on
       name: "@louisremi/dsh-always-on"
       disabled: !!js "process.env.DSH_ALWAYS_ON === '0'"
+      config:
+        # The editor loads Monaco from cdn.jsdelivr.net unless
+        # DSH_ALWAYS_ON_CDN=0, which opens files in the plain-text editor and
+        # never contacts the CDN (air-gapped or restricted networks). Read at
+        # startup; a profile patch overriding this row's config replaces it.
+        cdn: !!js "process.env.DSH_ALWAYS_ON_CDN !== '0'"
 
 # A Harness in a container has no desktop the user can see: the Host may have
 # an X display (a virtual one for a headless browser), but anything it opened

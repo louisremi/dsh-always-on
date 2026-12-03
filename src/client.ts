@@ -7,7 +7,8 @@
  *  - "Show files" replaces the stock directory "Open in app" control and
  *    switches to the sidebar file explorer.
  *  - "Edit" opens a file in a sidebar editor tab (Monaco, loaded from a CDN
- *    inside a sandboxed iframe; plain textarea when the CDN is unreachable).
+ *    inside a sandboxed iframe; plain textarea when the CDN is unreachable,
+ *    or straight away when the row config sets `cdn: false`).
  *  - "New file" / "New folder" in the Files tab toolbar; "Rename or move",
  *    "Delete" (to a trash, with a 10-second Restore toast) and, for folders,
  *    "Download as .zip" in the stock context menu of the Files tree
@@ -111,6 +112,7 @@ window.__ModuleLoader__.load({
       'editor.unsaved': 'Unsaved changes',
       'editor.loading': 'Opening…',
       'editor.plain': 'Plain-text mode (code editor unavailable)',
+      'editor.plainNoCdn': 'Plain-text mode (code editor turned off)',
       'editor.discard': 'Discard unsaved changes to {name}?',
       'editor.conflict': 'This file changed on disk after you opened it.',
       'editor.reload': 'Reload from disk',
@@ -207,6 +209,7 @@ window.__ModuleLoader__.load({
       'editor.unsaved': '有未保存的修改',
       'editor.loading': '正在打开',
       'editor.plain': '纯文本模式（代码编辑器不可用）',
+      'editor.plainNoCdn': '纯文本模式（代码编辑器已关闭）',
       'editor.discard': '要放弃对 {name} 的未保存修改吗？',
       'editor.conflict': '打开此文件后，磁盘上的内容已发生变化。',
       'editor.reload': '从磁盘重新加载',
@@ -2202,11 +2205,14 @@ span:has(+[data-presented-files-row]){display:none}
       remote,
       theme,
       t,
+      cdn,
     }: {
       props: EditorPaneProps;
       remote: { workspaceFiles: RemoteWorkspaceFiles };
       theme: ClientTheme;
       t: Translate;
+      /** Load Monaco from the CDN; false opens straight in the plain-text editor. */
+      cdn: boolean;
     }) {
       const { tab } = props.useTabInfo();
       const address = parseFileAddress(tab.contentId);
@@ -2216,7 +2222,10 @@ span:has(+[data-presented-files-row]){display:none}
 
       const [file, setFile] = React.useState(null);
       const [loadError, setLoadError] = React.useState(null);
-      const [engine, setEngine] = React.useState('monaco');
+      // Both fixed for the tab's life: switching engines would drop unsaved
+      // text, so a changed `cdn` applies to the next file opened.
+      const [cdnAtOpen] = React.useState(cdn);
+      const [engine, setEngine] = React.useState(cdn ? 'monaco' : 'text');
       const [dirty, setDirtyState] = React.useState(false);
       const [save, setSave] = React.useState({ state: 'idle' });
       const [dark, setDark] = React.useState(() => theme.getTheme().active.colorScheme === 'dark');
@@ -2493,7 +2502,12 @@ span:has(+[data-presented-files-row]){display:none}
               t('editor.keep'),
             ),
           ),
-        engine === 'text' && h('div', { className: 'dlf-ed-note' }, t('editor.plain')),
+        engine === 'text' &&
+          h(
+            'div',
+            { className: 'dlf-ed-note' },
+            t(cdnAtOpen ? 'editor.plain' : 'editor.plainNoCdn'),
+          ),
         h(
           'div',
           { className: 'dlf-ed-body' },
@@ -2691,6 +2705,15 @@ span:has(+[data-presented-files-row]){display:none}
       on(event: 'theme/change', listener: () => void): () => void;
     }
 
+    /**
+     * The row config DSH syncs to the page: its top-level `volatile()` fields
+     * (src/config.ts), each a reference updated in place when the row
+     * changes. Absent when the Host half predates the field.
+     */
+    interface ClientConfig {
+      cdn?: { get(): boolean | undefined } | undefined;
+    }
+
     return {
       inject: [
         'slots',
@@ -2701,7 +2724,9 @@ span:has(+[data-presented-files-row]){display:none}
         'remote.workspaceFiles',
         'theme',
       ],
-      apply(ctx: ClientCtx) {
+      apply(ctx: ClientCtx, config?: ClientConfig) {
+        // Read at each editor mount, so a changed row applies to the next file opened.
+        const useCdn = () => config?.cdn?.get() !== false;
         ctx.effect(() => ctx.locale.register(NS, { en, zh }), 'always-on: dictionaries');
         ctx.effect(() => {
           const style = document.createElement('style');
@@ -2969,7 +2994,7 @@ span:has(+[data-presented-files-row]){display:none}
           subscribe: (listener: () => void) => ctx.on('theme/change', listener),
         };
         const Body = (props: EditorPaneProps) =>
-          h(EditorBody, { props, remote: ctx.remote, theme, t });
+          h(EditorBody, { props, remote: ctx.remote, theme, t, cdn: useCdn() });
         ctx.effect(
           () =>
             ctx.slots.inject('sidebar.right.pane.tab', () =>
