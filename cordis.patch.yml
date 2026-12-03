@@ -1,8 +1,15 @@
 # dsh-always-on's bundle layer, applied after dsh-base and dsh-web-app.
+#
+# DSH_ALWAYS_ON switches the whole layer at startup: unset or "1" turns it on,
+# "0" turns it off. Off, the plugin row is disabled and the two rows below
+# leave DSH's own settings alone, so the Harness behaves exactly as stock: a
+# deployment can ship this package and still let its users opt out with one
+# environment variable. Any other value is ignored (treated as on).
 
 - insert:
     - id: dsh-always-on
       name: "@louisremi/dsh-always-on"
+      disabled: !!js "process.env.DSH_ALWAYS_ON === '0'"
 
 # A Harness in a container has no desktop the user can see: the Host may have
 # an X display (a virtual one for a headless browser), but anything it opened
@@ -10,14 +17,17 @@
 # offering "Show in folder", "Open in default application" and file-type
 # application lists that open nowhere. The menu entries stay, disabled.
 # A patch replaces the row's whole `config`: nativeOpen is the only key the
-# base row sets (none; listWorkSliceMs keeps its default).
+# base row sets (none; listWorkSliceMs keeps its default). With
+# DSH_ALWAYS_ON=0 it is left undefined, which is stock: DSH then detects a
+# desktop by itself.
 - id: session-controller
   config:
-    nativeOpen: false
+    nativeOpen: !!js "process.env.DSH_ALWAYS_ON === '0' ? undefined : false"
 
 # The "Open in <app>" catalog (editors, terminals, file managers) launches
 # desktop applications on the Host: same problem. Without it, the session
 # menus' "Open in" submenu and the workspace "Show in folder" entry have no
 # applications to offer. Its browser half stays, and simply finds none.
+# With DSH_ALWAYS_ON=0 the row is enabled, as stock.
 - id: open-in-app
-  disabled: true
+  disabled: !!js "process.env.DSH_ALWAYS_ON !== '0'"
