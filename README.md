@@ -19,9 +19,24 @@ Use the name of the profile your Harness runs with. The plugin loads live; resta
 
 Installing from a git URL builds the plugin on install (`prepare` runs `npm run build`). If your profile is managed by pnpm it may block build scripts until you approve them (`allowBuilds`); a skipped build leaves the plugin without its `dist/`.
 
-## Usage
+## Configuration
 
-Nothing to configure.
+Nothing to configure for normal use. One environment variable, read when the Harness starts, lets a deployment that ships the plugin turn it off:
+
+- **`DSH_ALWAYS_ON`**: unset or `1` (the default) turns the plugin on; `0` turns it off. Other values count as on. Off, the plugin does not run and DSH behaves exactly as stock: its "Show in folder" and "Open in app" entries work again where the Host has a desktop (see **No desktop** in [How it works](#how-it-works)).
+
+Set it where the Harness process gets its environment, for example in a Docker Compose service:
+
+```yaml
+services:
+  deepseek-harness:
+    environment:
+      DSH_ALWAYS_ON: "0"
+```
+
+A change takes effect at the next start of the Harness.
+
+## Usage
 
 ### Download
 
@@ -103,7 +118,14 @@ It adds its buttons to the same UI slots as the stock ones, and its file and fol
 - the "Open in ▸" submenu of sessions disappears;
 - "Show in folder" and "Open in default application" in file and folder menus, and "Show in folder" in a workspace's menu, stay, greyed out (the workspace menu gets "Show files" next to it).
 
-"Open in sidebar", "Open in floating panel", the copy-path entries and Download keep working. The stock "This Host has no desktop…" note above presented files is hidden, since that is the expected state here. Disabling the plugin restores all of it.
+"Open in sidebar", "Open in floating panel", the copy-path entries and Download keep working. The stock "This Host has no desktop…" note above presented files is hidden, since that is the expected state here.
+
+**Turning it off restores all of it**, in two ways:
+
+- `DSH_ALWAYS_ON=0` (see [Configuration](#configuration)), at the next start;
+- switching off the **package** on the Plugins page, immediately.
+
+Switching off only the `dsh-always-on` **row** inside the package stops the plugin's buttons and routes but keeps the two settings above, since they belong to the package's patch rather than to that row: "Show in folder" stays greyed out with no Download next to it. Use one of the two ways above instead.
 
 "Show files" calls the sidebar's public `openTab('files')`; the editor is a sidebar tab type registered through the public sidebar API. Downloads stream straight to disk, so large files are fine. Saves go through the Harness's own filesystem layer with the session's sandbox policy and a version check, after the plugin's own sandbox check.
 
@@ -142,7 +164,7 @@ Found a security problem? Please [open an issue](https://github.com/louisremi/ds
 ## Limitations
 
 - Needs DSH ≥ `0.2.2-rc.1` for Rename, Delete and Download as .zip (they live in its context menu); tested with `0.2.2-rc.2`. It depends on the stock `sidebar-right`, `deliverables`, `sidebar-documentpreview` and `context-menu` plugins' slot names and public API, and on the `session-controller` and `open-in-app` row ids it patches.
-- Not meant for a Harness running on your own desktop: it switches native opening off for the whole profile.
+- Not meant for a Harness running on your own desktop: it switches native opening off for the whole profile (`DSH_ALWAYS_ON=0` or switching off the package turns it back on).
 - The stock client still asks for the removed `open-in-app` app list on page load, so the browser console shows one harmless 404.
 - Renaming, deleting and restoring **folders** need GNU coreutils `mv` ≥ 9.0 on the Harness host (as in the Docker images). Elsewhere (Alpine/BusyBox, macOS, Windows) they are refused with a message; files still work. See [#24](https://github.com/louisremi/dsh-always-on/issues/24).
 - A mounted volume inside the workspace gets its own `.tmp/deleted/` at the top of the mount, so the trash can appear inside a volume. A folder that is itself a mount point can't be deleted: unmount it first. A file deleted in `danger-full-access` mode from outside every workspace is copied into the workspace's trash (the only trash the plugin knows about there), which can be slow for a large file.

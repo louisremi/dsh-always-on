@@ -20,7 +20,8 @@
  *
  * The stock "Open in app" / "Show file location" controls are not shadowed
  * here: the bundle patch (cordis.patch.yml) tells the Harness it has no
- * desktop, and the stock controls then render nothing by themselves.
+ * desktop, and the stock controls then render nothing by themselves. With
+ * DSH_ALWAYS_ON=0 the patch disables this plugin and leaves them stock.
  */
 
 /** The loader dsh's page runtime installs before loading plugin clients. */
