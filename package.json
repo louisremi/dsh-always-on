@@ -49,7 +49,7 @@
     "test:e2e": "npm run build && node e2e/browser.e2e.mts"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.9",
+    "@biomejs/biome": "^2.6.10",
     "@deepseek-ai/cordis": "4.1.0",
     "@deepseek-ai/dsh-api-workspace-files": "0.2.2-rc.5",
     "@deepseek-ai/dsh-fs-local": "0.2.2-rc.5",
