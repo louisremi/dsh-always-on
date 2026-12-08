@@ -32,7 +32,7 @@ function resolve(env: Record<string, string>) {
   const ctx = { process: { env } };
   return {
     pluginDisabled: Boolean(evaluate(ctx, expression('dsh-always-on', 'disabled'))),
-    nativeOpen: evaluate(ctx, expression('session-controller', 'nativeOpen')),
+    nativeOpen: evaluate(ctx, expression('workspace-files', 'nativeOpen')),
     openInAppDisabled: Boolean(evaluate(ctx, expression('open-in-app', 'disabled'))),
   };
 }
@@ -63,4 +63,8 @@ test('the switch never sets nativeOpen to true: off is "undefined", so DSH detec
     const env: Record<string, string> = value === undefined ? {} : { DSH_ALWAYS_ON: value };
     assert.notEqual(resolve(env).nativeOpen, true);
   }
+});
+
+test('nativeOpen is set on workspace-files only: DSH >= 0.2.3-alpha.4 refuses it on session-controller', () => {
+  assert.equal(patch.search(/^\s*-?\s*id: session-controller$/m), -1);
 });

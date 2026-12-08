@@ -22,11 +22,12 @@
 # there would never reach the user's screen. Tell the Harness so, instead of
 # offering "Show in folder", "Open in default application" and file-type
 # application lists that open nowhere. The menu entries stay, disabled.
-# A patch replaces the row's whole `config`: nativeOpen is the only key the
-# base row sets (none; listWorkSliceMs keeps its default). With
-# DSH_ALWAYS_ON=0 it is left undefined, which is stock: DSH then detects a
-# desktop by itself.
-- id: session-controller
+# Since DSH 0.2.3-alpha.4 nativeOpen lives on the workspace-files row (on
+# session-controller it is now a configuration error). A patch replaces the
+# row's whole `config`: the base row sets none, so every other key keeps its
+# default. With DSH_ALWAYS_ON=0 it is left undefined, which is stock: DSH then
+# detects a desktop by itself.
+- id: workspace-files
   config:
     nativeOpen: !!js "process.env.DSH_ALWAYS_ON === '0' ? undefined : false"
 
