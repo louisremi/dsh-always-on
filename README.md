@@ -122,7 +122,7 @@ The plugin adds authenticated routes to the Harness:
 
 It adds its buttons to the same UI slots as the stock ones, and its file and folder actions to the stock context menu (`ctx.contextMenus`, DSH ≥ 0.2.2-rc.1).
 
-**No desktop.** Its bundle patch tells the Harness it has no desktop to open things on: `nativeOpen: false` on the `session-controller` row, and the Host `open-in-app` row disabled. A Harness in a container may well have an X display (e.g. a virtual one for a headless browser), but whatever it opened there would never reach your screen. So:
+**No desktop.** Its bundle patch tells the Harness it has no desktop to open things on: `nativeOpen: false` on the `workspace-files` row, and the Host `open-in-app` row disabled. A Harness in a container may well have an X display (e.g. a virtual one for a headless browser), but whatever it opened there would never reach your screen. So:
 
 - the stock "Show file location" and "Open in app" buttons disappear;
 - the "Open in ▸" submenu of sessions disappears;
@@ -174,7 +174,7 @@ Found a security problem? Please [open an issue](https://github.com/louisremi/ds
 
 ## Limitations
 
-- Needs DSH ≥ `0.2.2-rc.1` for Rename, Delete and Download as .zip (they live in its context menu); tested with `0.2.2-rc.2`. It depends on the stock `sidebar-right`, `deliverables`, `sidebar-documentpreview` and `context-menu` plugins' slot names and public API, and on the `session-controller` and `open-in-app` row ids it patches.
+- Needs DSH ≥ `0.2.3-alpha.4`, which moved `nativeOpen` to the `workspace-files` row and refuses it on `session-controller` (so 0.8.0 and earlier stop DSH ≥ `0.2.3-alpha.4` from starting; with an older DSH, stay on 0.8.0). It depends on the stock `sidebar-right`, `deliverables`, `sidebar-documentpreview` and `context-menu` plugins' slot names and public API, and on the `workspace-files` and `open-in-app` row ids it patches.
 - Not meant for a Harness running on your own desktop: it switches native opening off for the whole profile (`DSH_ALWAYS_ON=0` or switching off the package turns it back on).
 - The stock client still asks for the removed `open-in-app` app list on page load, so the browser console shows one harmless 404.
 - Renaming, deleting and restoring **folders** need GNU coreutils `mv` ≥ 9.0 on the Harness host (as in the Docker images). Elsewhere (Alpine/BusyBox, macOS, Windows) they are refused with a message; files still work. See [#24](https://github.com/louisremi/dsh-always-on/issues/24).
