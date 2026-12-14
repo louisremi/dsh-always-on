@@ -54,7 +54,7 @@
     "@deepseek-ai/dsh-api-workspace-files": "0.2.2-rc.5",
     "@deepseek-ai/dsh-fs-local": "0.2.2-rc.5",
     "@deepseek-ai/dsh-fs-sandbox": "0.2.2-rc.5",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "typescript": "^7.0.2"
   },
   "publishConfig": {
