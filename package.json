@@ -49,13 +49,13 @@
     "test:e2e": "npm run build && node e2e/browser.e2e.mts"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.10",
-    "@deepseek-ai/cordis": "4.1.0",
+    "@biomejs/biome": "^2.6.11",
+    "@deepseek-ai/cordis": "4.2.1",
     "@deepseek-ai/dsh-api-workspace-files": "0.2.2-rc.5",
     "@deepseek-ai/dsh-fs-local": "0.2.2-rc.5",
     "@deepseek-ai/dsh-fs-sandbox": "0.2.2-rc.5",
-    "@types/node": "^26.6.11",
-    "typescript": "^7.0.2"
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
   },
   "publishConfig": {
     "access": "public",
